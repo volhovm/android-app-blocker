@@ -14,7 +14,7 @@
     <application
         android:allowBackup="false"
         android:icon="@android:drawable/sym_def_app_icon"
-        android:label="App blocker"
+        android:label="Distraction Annihilator"
         android:testOnly="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
