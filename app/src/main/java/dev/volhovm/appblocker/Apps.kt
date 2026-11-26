@@ -36,7 +36,10 @@ object Apps {
     fun inputMethods(context: Context): Set<String> =
         context.getSystemService(InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet()
 
-    /** Phone, contacts, SMS, clock, camera, maps and Settings. The roles are resolved, so the list works on any device. */
+    /** Apps that are allowed by package name. Sleep as Android is not a preinstalled clock, so the clock rule does not allow it. */
+    private val extraPackages = setOf("com.urbandroid.sleep")
+
+    /** Phone, contacts, SMS, clock, camera, maps, Settings and [extraPackages]. The roles are resolved, so the list works on any device. */
     fun allowlist(context: Context): Set<String> {
         val pm = context.packageManager
         return buildSet {
@@ -48,6 +51,7 @@ object Apps {
             addAll(handlers(pm, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="))))
             // Settings stays usable: Wi-Fi, Bluetooth and similar settings are necessary on a dumb phone too.
             addAll(handlers(pm, Intent(Settings.ACTION_SETTINGS)))
+            addAll(extraPackages)
         }
     }
 
