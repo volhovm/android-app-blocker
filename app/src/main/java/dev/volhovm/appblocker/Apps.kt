@@ -36,8 +36,11 @@ object Apps {
     fun inputMethods(context: Context): Set<String> =
         context.getSystemService(InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet()
 
-    /** Apps that are allowed by package name. Sleep as Android is not a preinstalled clock, so the clock rule does not allow it. */
-    private val extraPackages = setOf("com.urbandroid.sleep")
+    /**
+     * Apps that are allowed by package name. Sleep as Android is not a preinstalled clock, so the clock rule does not allow it.
+     * Google Wallet has no intent that selects it, so no rule can resolve it.
+     */
+    private val extraPackages = setOf("com.urbandroid.sleep", "com.google.android.apps.walletnfcrel")
 
     /** Phone, contacts, SMS, clock, camera, maps, Settings and [extraPackages]. The roles are resolved, so the list works on any device. */
     fun allowlist(context: Context): Set<String> {
