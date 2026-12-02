@@ -36,13 +36,22 @@ object Apps {
     fun inputMethods(context: Context): Set<String> =
         context.getSystemService(InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet()
 
-    /**
-     * Apps that are allowed by package name. Sleep as Android is not a preinstalled clock, so the clock rule does not allow it.
-     * Google Wallet has no intent that selects it, so no rule can resolve it.
-     */
-    private val extraPackages = setOf("com.urbandroid.sleep", "com.google.android.apps.walletnfcrel")
+    /** Apps that are allowed by package name. Sleep as Android is not a preinstalled clock, so the clock rule does not allow it. */
+    private val extraPackages = setOf("com.urbandroid.sleep")
 
-    /** Phone, contacts, SMS, clock, camera, maps, Settings and [extraPackages]. The roles are resolved, so the list works on any device. */
+    /**
+     * Apps that are allowed by package name but are not on the home screen of dumb mode. They work from Quick Settings,
+     * notifications or in the background. A suspended app cannot do that: for example, its Quick Settings tile does nothing.
+     */
+    val hiddenPackages = setOf(
+        "com.google.android.apps.walletnfcrel", // Google Wallet: tap to pay, Quick Settings tile
+        "com.google.android.apps.wellbeing", // Digital Wellbeing: Bedtime mode and its dark theme, Focus mode, grayscale
+        "com.google.android.apps.safetyhub", // Personal Safety: emergency SOS, car crash detection
+        "com.wireguard.android", // VPN
+        "org.amnezia.vpn", // VPN
+    )
+
+    /** Phone, contacts, SMS, clock, camera, maps, Settings, [extraPackages] and [hiddenPackages]. The roles are resolved, so the list works on any device. */
     fun allowlist(context: Context): Set<String> {
         val pm = context.packageManager
         return buildSet {
@@ -55,6 +64,7 @@ object Apps {
             // Settings stays usable: Wi-Fi, Bluetooth and similar settings are necessary on a dumb phone too.
             addAll(handlers(pm, Intent(Settings.ACTION_SETTINGS)))
             addAll(extraPackages)
+            addAll(hiddenPackages)
         }
     }
 

@@ -50,7 +50,7 @@ class MinimalLauncherActivity : Activity() {
         list.removeAllViews()
         val pm = packageManager
         val pad = (12 * resources.displayMetrics.density).toInt()
-        Apps.allowlist(this)
+        (Apps.allowlist(this) - Apps.hiddenPackages)
             .mapNotNull { pkg ->
                 val launch = pm.getLaunchIntentForPackage(pkg) ?: return@mapNotNull null
                 pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() to launch

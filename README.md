@@ -5,7 +5,9 @@ The phone works normally when a "key" is in the USB-C port. The key is any plug 
 - The app suspends all apps that are not on the allowlist. A suspended app does not open, does not show notifications and does not show in the recent-apps screen.
 - A minimal launcher replaces the normal launcher.
 
-The allowlist is resolved on the device: the default phone app, contacts, the default SMS app, the clock, the camera, maps, and Settings. If you did not select a default app for a function, only the preinstalled apps for it are allowed. Sleep as Android (`com.urbandroid.sleep`) and Google Wallet (`com.google.android.apps.walletnfcrel`) are also allowed. Launchers, keyboards and this app are never suspended.
+The allowlist is resolved on the device: the default phone app, contacts, the default SMS app, the clock, the camera, maps, and Settings. If you did not select a default app for a function, only the preinstalled apps for it are allowed. Sleep as Android (`com.urbandroid.sleep`) is also allowed. Launchers, keyboards and this app are never suspended.
+
+Some apps are allowed but are not on the home screen of dumb mode. You use them from Quick Settings, from notifications, or they work in the background. A suspended app cannot do this: for example, its Quick Settings tile does nothing. These apps are Google Wallet, Digital Wellbeing (Bedtime mode and its dark theme), Personal Safety, WireGuard and Amnezia VPN. The list is `Apps.hiddenPackages`.
 
 The app uses the Device Owner API. It does not need root.
 
