@@ -38,8 +38,4 @@ object Policy {
         val system = handlers.filter { it.isSystem }.ifEmpty { handlers }
         return system.map { it.packageName }.toSet()
     }
-
-    const val YUBICO_VENDOR_ID = 0x1050
-
-    fun isKeyPresent(usbVendorIds: Collection<Int>): Boolean = YUBICO_VENDOR_ID in usbVendorIds
 }

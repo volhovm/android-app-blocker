@@ -35,11 +35,12 @@ object ModeController {
         val full = Policy.chooseFullLauncher(homes, prefs.fullLauncher, Apps.currentHome(pm), context.packageName)
         full?.let { prefs.fullLauncher = it.flatName }
 
+        val host = UsbHost.isConnected(context)
         val devices = context.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty()
         val override = if (BuildConfig.DEBUG) prefs.keyOverride else null
-        val mode = if (override ?: Policy.isKeyPresent(devices.map { it.vendorId })) Mode.FULL else Mode.DUMB
+        val mode = if (override ?: host) Mode.FULL else Mode.DUMB
         val overridden = override?.let { ", key override $it" }.orEmpty()
-        EventLog.log(context, "Sync ($reason): ${EventLog.describe(devices)}$overridden -> $mode")
+        EventLog.log(context, "Sync ($reason): USB host $host, ${EventLog.describe(devices)}$overridden -> $mode")
         // Order: suspend first, then the launcher, then the home screen. Thus no blocked app stays on screen.
         when (mode) {
             Mode.DUMB -> {

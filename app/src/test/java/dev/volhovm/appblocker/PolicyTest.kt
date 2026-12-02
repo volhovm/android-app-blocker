@@ -1,9 +1,7 @@
 package dev.volhovm.appblocker
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PolicyTest {
@@ -78,12 +76,5 @@ class PolicyTest {
     @Test
     fun allowedHandlersAreAllHandlersWithoutADefaultOrASystemHandler() {
         assertEquals(setOf("com.ubercab", "net.osmand"), Policy.allowedHandlers(default = null, handlers = listOf(uber, osmand)))
-    }
-
-    @Test
-    fun keyIsPresentOnlyWhenAYubicoDeviceIsAttached() {
-        assertTrue(Policy.isKeyPresent(listOf(0x18d1, 0x1050)))
-        assertFalse(Policy.isKeyPresent(listOf(0x18d1)))
-        assertFalse(Policy.isKeyPresent(emptyList()))
     }
 }

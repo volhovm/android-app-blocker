@@ -9,28 +9,18 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.hardware.usb.UsbDevice
-import android.hardware.usb.UsbManager
 import android.os.Build
 
 /**
- * Keeps a process alive with runtime receivers: the system does not deliver USB attach and detach broadcasts to
- * receivers in the manifest. Screen-on and unlock checks catch an event that the receiver did not get.
+ * Keeps a process alive with runtime receivers: most implicit broadcasts do not reach receivers in the manifest.
+ * Screen-on and unlock checks catch an event that the receiver did not get.
  */
 class KeyMonitorService : Service() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val event = intent.action.orEmpty().substringAfterLast('.')
-            if (intent.action == ACTION_USB_STATE) {
-                // Only for the log: host_connected=true means that the port saw a device, even if no device enumerated.
-                val state = listOf("connected", "host_connected", "configured").joinToString { "$it=${intent.getBooleanExtra(it, false)}" }
-                EventLog.log(context, "$event: $state")
-                return
-            }
-            val device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-            val detail = device?.let { " " + EventLog.describe(it) } ?: intent.dataString?.let { " $it" }.orEmpty()
-            ModeController.sync(context, event + detail)
+            ModeController.sync(context, event + intent.dataString?.let { " $it" }.orEmpty())
         }
     }
 
@@ -46,12 +36,11 @@ class KeyMonitorService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
         // These are protected broadcasts: only the system can send them, so an exported receiver is safe.
+        // USB_STATE is sticky: the registration delivers the current state at once.
         val events = IntentFilter().apply {
-            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
-            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+            addAction(UsbHost.ACTION_USB_STATE)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
-            addAction(ACTION_USB_STATE)
         }
         registerReceiver(receiver, events, RECEIVER_EXPORTED)
         // A newly installed app must be suspended at once in dumb mode.
@@ -74,8 +63,6 @@ class KeyMonitorService : Service() {
     override fun onBind(intent: Intent?) = null
 
     companion object {
-        /** The hidden UsbManager.ACTION_USB_STATE. A sticky broadcast: the receiver gets the current state at registration. */
-        private const val ACTION_USB_STATE = "android.hardware.usb.action.USB_STATE"
         private const val CHANNEL = "monitor"
         private const val NOTIFICATION_ID = 1
 

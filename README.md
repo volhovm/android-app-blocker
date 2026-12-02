@@ -1,6 +1,6 @@
 # android-app-blocker
 
-The phone works normally when a YubiKey is in the USB-C port. When the key is not in the port, the phone becomes a "dumb phone":
+The phone works normally when a "key" is in the USB-C port. The key is any plug that makes the phone the USB host, for example a bare USB-C OTG adapter. When the key is not in the port, the phone becomes a "dumb phone":
 
 - The app suspends all apps that are not on the allowlist. A suspended app does not open, does not show notifications and does not show in the recent-apps screen.
 - A minimal launcher replaces the normal launcher.
@@ -33,7 +33,7 @@ gradle installDebug
 adb shell dpm set-device-owner dev.volhovm.appblocker/.AdminReceiver
 ```
 
-The emulator has no YubiKey, so the phone goes to dumb mode at once. Debug builds have a receiver that replaces the USB check:
+The emulator has no USB-C port, so the phone goes to dumb mode at once. Debug builds have a receiver that replaces the USB check:
 
 ```sh
 R=dev.volhovm.appblocker/.DebugReceiver
@@ -89,14 +89,12 @@ The app writes each event and each mode decision to a file on the phone. The fil
 adb shell run-as dev.volhovm.appblocker cat files/events.log.1 files/events.log
 ```
 
-The first part (`events.log.1`) does not exist until the log is 512 KB. Each sync line shows the event, the USB devices that Android reports at that time, and the mode that the app selected. Use these lines to find the cause of a failed switch:
+The first part (`events.log.1`) does not exist until the log is 512 KB. Each sync line shows the event, the USB host state, the USB devices that Android reports, and the mode that the app selected. Use these lines to find the cause of a failed switch:
 
 | Log after you put in the key | Cause |
 |---|---|
 | No line | The service did not run. The next `Process start` line shows why the previous process stopped. |
-| `USB_STATE: ... host_connected=false` and no `USB_DEVICE_ATTACHED` | The USB-C port did not detect the key. This is a contact or hardware problem. |
-| `USB_STATE: ... host_connected=true` and no `USB_DEVICE_ATTACHED` | The port detected a USB-C plug, but no USB device started. With a USB-A key in a USB-C adapter, the adapter alone gives this state: the cause is the key, its contact in the adapter, or the adapter. |
-| `USB_DEVICE_ATTACHED` with `-> DUMB` | Android reports the key, but not with the Yubico vendor ID `1050`. |
+| No `Sync (USB_STATE): USB host true` line | The USB-C port did not detect the key. This is a contact or hardware problem. |
 | `Sync (...): ..., key override false` | A debug key override is set. Send `--es key real`. |
 | `Crash in thread ...` | The app crashed. The line has the stack trace. |
 
@@ -104,9 +102,10 @@ The first part (`events.log.1`) does not exist until the log is 512 KB. Each syn
 
 | File | Function |
 |---|---|
-| `Policy.kt` | Pure decisions: which apps to suspend, which launcher is the full launcher, if the key is present |
+| `Policy.kt` | Pure decisions: which apps to suspend, which launcher is the full launcher |
+| `UsbHost.kt` | The key check: is the phone the USB host |
 | `ModeController.kt` | Applies the mode: suspends apps, sets the launcher, opens the home screen |
-| `KeyMonitorService.kt` | Foreground service. It receives USB attach and detach, screen-on, unlock and new-app events. |
+| `KeyMonitorService.kt` | Foreground service. It receives USB state, screen-on, unlock and new-app events. |
 | `EventLog.kt` | Writes the event log to logcat and to `files/events.log` |
 | `App.kt` | Logs each process start, the exit reason of the previous process, and crashes |
 | `MinimalLauncherActivity.kt` | The home screen in dumb mode |
@@ -114,6 +113,6 @@ The first part (`events.log.1`) does not exist until the log is 512 KB. Each syn
 | `BootReceiver.kt` | Starts the service after a reboot and after an update |
 | `src/debug/.../DebugReceiver.kt` | Debug commands |
 
-The key check looks for USB vendor ID `0x1050` (Yubico). Any USB device can report this ID, so the check is not a security boundary.
+The key check reads the hidden sticky broadcast `android.hardware.usb.action.USB_STATE` and its extra `host_connected`. Android has no public API for the USB role. The extra is true for any plug that makes the phone the USB host: an OTG adapter, a hub, a flash drive, a keyboard. A charger or a computer does not make the phone the host. The adapter has no identity, so the check is not a security boundary. Android sends the broadcast about 1 second after you put in the key or remove it.
 
 When the key goes out, the app does these steps in this order: suspend the apps, set the minimal launcher, open the home screen. The launcher is set with `addPersistentPreferredActivity()`, so Settings cannot change it.

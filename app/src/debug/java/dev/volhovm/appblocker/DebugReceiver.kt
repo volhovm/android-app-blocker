@@ -39,7 +39,7 @@ class DebugReceiver : BroadcastReceiver() {
         val pm = context.packageManager
         val devices = context.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty()
         log("USB devices: " + EventLog.describe(devices))
-        log("Key present (real USB): ${Policy.isKeyPresent(devices.map { it.vendorId })}, override: ${Prefs(context).keyOverride}")
+        log("Key present (USB host): ${UsbHost.isConnected(context)}, override: ${Prefs(context).keyOverride}")
         log("Device owner: ${context.getSystemService(DevicePolicyManager::class.java).isDeviceOwnerApp(context.packageName)}, mode: ${Prefs(context).mode}")
         val homes = Apps.homeApps(pm)
         log("Launchers: ${homes.map { it.flatName }}, current: ${Apps.currentHome(pm)}")
