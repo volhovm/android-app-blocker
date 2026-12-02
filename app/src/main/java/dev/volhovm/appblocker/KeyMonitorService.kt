@@ -9,9 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
-import android.util.Log
 
 /**
  * Keeps a process alive with runtime receivers: the system does not deliver USB attach and detach broadcasts to
@@ -21,13 +21,22 @@ class KeyMonitorService : Service() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            Log.i(TAG, "Event: ${intent.action}")
-            sync()
+            val event = intent.action.orEmpty().substringAfterLast('.')
+            if (intent.action == ACTION_USB_STATE) {
+                // Only for the log: host_connected=true means that the port saw a device, even if no device enumerated.
+                val state = listOf("connected", "host_connected", "configured").joinToString { "$it=${intent.getBooleanExtra(it, false)}" }
+                EventLog.log(context, "$event: $state")
+                return
+            }
+            val device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+            val detail = device?.let { " " + EventLog.describe(it) } ?: intent.dataString?.let { " $it" }.orEmpty()
+            ModeController.sync(context, event + detail)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
+        EventLog.log(this, "Service create")
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Key monitor", NotificationManager.IMPORTANCE_LOW))
         val notification = notification(this, Prefs(this).mode)
@@ -42,6 +51,7 @@ class KeyMonitorService : Service() {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(ACTION_USB_STATE)
         }
         registerReceiver(receiver, events, RECEIVER_EXPORTED)
         // A newly installed app must be suspended at once in dumb mode.
@@ -50,23 +60,22 @@ class KeyMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        sync()
+        // A null intent means that the system restarted the service after the process died.
+        ModeController.sync(this, if (intent == null) "service restart" else "service start")
         return START_STICKY
     }
 
     override fun onDestroy() {
+        EventLog.log(this, "Service destroy")
         unregisterReceiver(receiver)
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?) = null
 
-    private fun sync() {
-        ModeController.sync(this)
-    }
-
     companion object {
-        private const val TAG = "AppBlocker"
+        /** The hidden UsbManager.ACTION_USB_STATE. A sticky broadcast: the receiver gets the current state at registration. */
+        private const val ACTION_USB_STATE = "android.hardware.usb.action.USB_STATE"
         private const val CHANNEL = "monitor"
         private const val NOTIFICATION_ID = 1
 

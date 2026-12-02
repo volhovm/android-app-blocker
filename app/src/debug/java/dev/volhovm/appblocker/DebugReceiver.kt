@@ -31,15 +31,14 @@ class DebugReceiver : BroadcastReceiver() {
             }
         }
         Prefs(context).keyOverride = override
-        Log.i("AppBlocker", "Key override: $override")
-        ModeController.sync(context)
+        ModeController.sync(context, "debug key override $override")
     }
 
     /** Logs the state and what dumb mode would do. It changes nothing, so it also works before the device owner setup. */
     private fun status(context: Context) {
         val pm = context.packageManager
         val devices = context.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty()
-        log("USB devices: " + devices.joinToString { "%04x:%04x %s %s".format(it.vendorId, it.productId, it.manufacturerName, it.productName) })
+        log("USB devices: " + EventLog.describe(devices))
         log("Key present (real USB): ${Policy.isKeyPresent(devices.map { it.vendorId })}, override: ${Prefs(context).keyOverride}")
         log("Device owner: ${context.getSystemService(DevicePolicyManager::class.java).isDeviceOwnerApp(context.packageName)}, mode: ${Prefs(context).mode}")
         val homes = Apps.homeApps(pm)

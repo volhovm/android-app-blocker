@@ -81,6 +81,25 @@ Use the `release` command above. Then uninstall the app with `adb uninstall dev.
 
 The manifest has `android:testOnly="true"`. Thus, `adb shell dpm remove-active-admin dev.volhovm.appblocker/.AdminReceiver` also works. Use it if the debug receiver is not available. That command does not unsuspend the apps.
 
+## Event log
+
+The app writes each event and each mode decision to a file on the phone. The file keeps about 1 MB, so it keeps the events of the last days. Logcat often loses them after a few hours. Read the file after a failed switch:
+
+```sh
+adb shell run-as dev.volhovm.appblocker cat files/events.log.1 files/events.log
+```
+
+The first part (`events.log.1`) does not exist until the log is 512 KB. Each sync line shows the event, the USB devices that Android reports at that time, and the mode that the app selected. Use these lines to find the cause of a failed switch:
+
+| Log after you put in the key | Cause |
+|---|---|
+| No line | The service did not run. The next `Process start` line shows why the previous process stopped. |
+| `USB_STATE: ... host_connected=false` and no `USB_DEVICE_ATTACHED` | The USB-C port did not detect the key. This is a contact or hardware problem. |
+| `USB_STATE: ... host_connected=true` and no `USB_DEVICE_ATTACHED` | The port detected a USB-C plug, but no USB device started. With a USB-A key in a USB-C adapter, the adapter alone gives this state: the cause is the key, its contact in the adapter, or the adapter. |
+| `USB_DEVICE_ATTACHED` with `-> DUMB` | Android reports the key, but not with the Yubico vendor ID `1050`. |
+| `Sync (...): ..., key override false` | A debug key override is set. Send `--es key real`. |
+| `Crash in thread ...` | The app crashed. The line has the stack trace. |
+
 ## How it works
 
 | File | Function |
@@ -88,6 +107,8 @@ The manifest has `android:testOnly="true"`. Thus, `adb shell dpm remove-active-a
 | `Policy.kt` | Pure decisions: which apps to suspend, which launcher is the full launcher, if the key is present |
 | `ModeController.kt` | Applies the mode: suspends apps, sets the launcher, opens the home screen |
 | `KeyMonitorService.kt` | Foreground service. It receives USB attach and detach, screen-on, unlock and new-app events. |
+| `EventLog.kt` | Writes the event log to logcat and to `files/events.log` |
+| `App.kt` | Logs each process start, the exit reason of the previous process, and crashes |
 | `MinimalLauncherActivity.kt` | The home screen in dumb mode |
 | `Apps.kt` | Package manager queries and the allowlist |
 | `BootReceiver.kt` | Starts the service after a reboot and after an update |

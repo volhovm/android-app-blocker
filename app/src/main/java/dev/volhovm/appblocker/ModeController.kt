@@ -7,17 +7,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbManager
-import android.util.Log
+import android.os.SystemClock
 
 /** Applies the mode for the current key state. All device owner calls are here. */
 object ModeController {
-    private const val TAG = "AppBlocker"
-
-    /** Applies the mode for the current key state. Does nothing if this app is not the device owner. */
-    fun sync(context: Context) {
+    /**
+     * Applies the mode for the current key state. Does nothing if this app is not the device owner.
+     * [reason] is the event that started the sync. It goes to the [EventLog].
+     */
+    fun sync(context: Context, reason: String) {
+        val start = SystemClock.elapsedRealtime()
         val dpm = context.getSystemService(DevicePolicyManager::class.java)
         if (!dpm.isDeviceOwnerApp(context.packageName)) {
-            Log.w(TAG, "Not the device owner: no change")
+            EventLog.log(context, "Sync ($reason): not the device owner, no change")
             return
         }
         val admin = AdminReceiver.component(context)
@@ -33,30 +35,34 @@ object ModeController {
         val full = Policy.chooseFullLauncher(homes, prefs.fullLauncher, Apps.currentHome(pm), context.packageName)
         full?.let { prefs.fullLauncher = it.flatName }
 
-        val mode = if (isKeyPresent(context, prefs)) Mode.FULL else Mode.DUMB
+        val devices = context.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty()
+        val override = if (BuildConfig.DEBUG) prefs.keyOverride else null
+        val mode = if (override ?: Policy.isKeyPresent(devices.map { it.vendorId })) Mode.FULL else Mode.DUMB
+        val overridden = override?.let { ", key override $it" }.orEmpty()
+        EventLog.log(context, "Sync ($reason): ${EventLog.describe(devices)}$overridden -> $mode")
         // Order: suspend first, then the launcher, then the home screen. Thus no blocked app stays on screen.
         when (mode) {
             Mode.DUMB -> {
                 val target = suspendTargets(context, homes)
-                setSuspended(dpm, admin, prefs.suspended - target, false)
-                val failed = setSuspended(dpm, admin, target, true)
+                setSuspended(context, dpm, admin, prefs.suspended - target, false)
+                val failed = setSuspended(context, dpm, admin, target, true)
                 prefs.suspended = target - failed
                 setHome(dpm, admin, homes, ComponentName(context, MinimalLauncherActivity::class.java))
             }
             Mode.FULL -> {
-                setSuspended(dpm, admin, prefs.suspended, false)
+                setSuspended(context, dpm, admin, prefs.suspended, false)
                 prefs.suspended = emptySet()
                 if (full != null) {
                     setHome(dpm, admin, homes, ComponentName(full.packageName, full.className))
                 } else {
-                    Log.w(TAG, "No full launcher found: the system will ask the user")
+                    EventLog.log(context, "No full launcher found: the system will ask the user")
                     clearHome(dpm, admin, homes)
                 }
             }
         }
 
         if (prefs.mode != mode) {
-            Log.i(TAG, "Mode ${prefs.mode} -> $mode")
+            EventLog.log(context, "Mode ${prefs.mode} -> $mode in ${SystemClock.elapsedRealtime() - start} ms")
             prefs.mode = mode
             context.startActivity(Apps.homeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
@@ -79,24 +85,21 @@ object ModeController {
         val admin = AdminReceiver.component(context)
         val prefs = Prefs(context)
         KeyMonitorService.stop(context)
-        setSuspended(dpm, admin, prefs.suspended, false)
+        setSuspended(context, dpm, admin, prefs.suspended, false)
         clearHome(dpm, admin, Apps.homeApps(context.packageManager))
         prefs.clear()
         dpm.clearDeviceOwnerApp(context.packageName)
-        Log.i(TAG, "Released: no longer the device owner")
-    }
-
-    private fun isKeyPresent(context: Context, prefs: Prefs): Boolean {
-        if (BuildConfig.DEBUG) prefs.keyOverride?.let { return it }
-        val usb = context.getSystemService(UsbManager::class.java) ?: return false
-        return Policy.isKeyPresent(usb.deviceList.values.map { it.vendorId })
+        EventLog.log(context, "Released: no longer the device owner")
     }
 
     /** Returns the packages that the system refused to change, for example the default dialer. */
-    private fun setSuspended(dpm: DevicePolicyManager, admin: ComponentName, packages: Set<String>, suspended: Boolean): Set<String> {
+    private fun setSuspended(
+        context: Context, dpm: DevicePolicyManager, admin: ComponentName, packages: Set<String>, suspended: Boolean,
+    ): Set<String> {
         if (packages.isEmpty()) return emptySet()
         val failed = dpm.setPackagesSuspended(admin, packages.toTypedArray(), suspended).toSet()
-        Log.i(TAG, "suspended=$suspended: ${packages - failed}" + if (failed.isEmpty()) "" else ", refused: $failed")
+        // Only the count: a sync runs at each screen-on, and the full list would fill the log file.
+        EventLog.log(context, "suspended=$suspended: ${packages.size - failed.size} packages" + if (failed.isEmpty()) "" else ", refused: $failed")
         return failed
     }
 

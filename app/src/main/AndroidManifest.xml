@@ -12,6 +12,7 @@
 
     <!-- testOnly lets "adb shell dpm remove-active-admin" remove the device owner. -->
     <application
+        android:name=".App"
         android:allowBackup="false"
         android:icon="@android:drawable/sym_def_app_icon"
         android:label="Distraction Annihilator"
